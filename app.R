@@ -608,7 +608,8 @@ ui <- dashboardPage(
           box(
             title = "Task 5A: Statistical Hypothesis Test (t.test, aov, chisq.test, or cor.test)",
             status = "warning", solidHeader = TRUE, width = 12,
-            p("TODO: State your H0 and H1 in plain English, show your test result, and explain what it means in everyday terms."),
+            p(tags$b("H₀:"), " Mean real hourly wage is equal across 2015–2019 and 2021–2025 (no difference)."),
+            p(tags$b("H₁:"), " Mean real hourly wage differs between the two eras."),
             tableOutput("hypothesis_test_table")
           )
         ),
@@ -618,7 +619,13 @@ ui <- dashboardPage(
           box(
             width = 12, status = "primary",
             h3("Task 5B: Linear Regression Model (lm) & Live Predictor", style = "margin-top: 0; font-weight: 600;"),
-            p("TODO: Explain why lm() is appropriate for your chosen variables and write your fitted equation here.", style = "color: #4a5568;")
+            p("We model log(annual_avg_wkly_wage) as a function of workers_per_estab and industry_clean. 
+              The log transform handles the right-skewed wage distribution.                      
+              
+              The lm() is appropriate for this scenario because it is a continuous target with one numeric and one categorical predictor.
+              
+              Fitted equation: log(weekly_wage) = β₀ + β₁ × workers_per_estab + industry effects.",
+              style = "color: #4a5568;")
           )
         ),
 
@@ -661,13 +668,20 @@ ui <- dashboardPage(
             title = "Linear Trend Plot (geom_smooth(method = 'lm'))",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_trend_plot", height = 330),
-            p(tags$b("Insight: "), "TODO: Interpret the direction and strength of your linear relationship.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Insight: "), 
+              "Positive slope — larger workplaces tend to pay more 
+              per worker, but the spread is wide and industry composition 
+              absorbs much of the variation.", style="margin-top:8px;color:#4a5568;")
           ),
           box(
             title = "Residual Diagnostic Plot (Residuals vs. Fitted)",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_resid_plot", height = 330),
-            p(tags$b("Diagnostics & Limitations: "), "TODO: Comment on linearity, spread, outliers, and omitted variables.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Diagnostics & Limitations: "), 
+              "Residuals fan out slightly at high fitted values 
+              (mild heteroskedasticity). Industry effects absorb much 
+              variance. Log-target back-transform gives the median 
+              prediction, not the mean.", style="margin-top:8px;color:#4a5568;")
           )
         )
       )
@@ -767,14 +781,23 @@ server <- function(input, output, session) {
   output$chart_5 <- renderPlot({ placeholder_plot("TODO: Add Chart 5 (e.g., Scatter / Bubble Plot or State Density)") }, res = 96)
   output$chart_6 <- renderPlot({ placeholder_plot("TODO: Add Chart 6 (e.g., Choropleth Map, Treemap, or Beeswarm Plot)") }, res = 96)
 
-  # --- TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
+  # --- done TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
-    # TODO: Replace with your real t.test(), aov(), chisq.test(), or cor.test() results
+    d <- wage_ttest$estimate[["mean in group 2021-2025"]] - wage_ttest$estimate[["mean in group 2015-2019"]]
     tibble(
-      Test = "TODO: Your Module 18 Test",
-      `H0 vs. H1` = "TODO: State H0 and H1 in plain English",
-      `Statistic & p-value` = "TODO",
-      `Plain-English Conclusion` = "TODO: Explain what the p-value means in everyday terms"
+      Test = "Welch two-sample t-test",
+      Groups = paste0("2015–2019 (n=", sum(era_df$era == "2015-2019"),
+                      ") vs 2021–2025 (n=", sum(era_df$era == "2021-2025"), ")"),
+      `t-statistic` = round(wage_ttest$statistic, 3),
+      df = round(wage_ttest$parameter, 1),
+      `p-value` = format.pval(wage_ttest$p.value, digits = 4),
+      Decision = if (wage_ttest$p.value < 0.05) "REJECT H₀ (p < 0.05)" else "FAIL TO REJECT H₀",
+      `Plain-English Conclusion` = paste0(
+        "After adjusting for inflation into Dec 2025 dollars, real hourly pay was ",
+        dollar(round(abs(d), 2)), "/hr ",
+        ifelse(d > 0, "higher", "lower"),
+        " in 2021–2025 than 2015–2019 — a gap far too large to be explained by chance (p = ",
+        format.pval(wage_ttest$p.value, digits = 3), ").")
     )
   }, striped = TRUE, width = "100%")
 
@@ -790,29 +813,99 @@ server <- function(input, output, session) {
   #   my_lm_glance <- broom::glance(my_lm)
   #   my_lm_tidy   <- broom::tidy(my_lm)
   #   my_lm_aug    <- broom::augment(my_lm, data = your_clean_df)
-  # --- YOUR CODE HERE (STEP 7: Fit lm() Model) --------------------------------
-
+  # --- done: YOUR CODE HERE (STEP 7: Fit lm() Model) --------------------------------
+  # --- Fit lm() ONCE per session (outside any reactive) -----------------------
+  wage_lm <- lm(log(annual_avg_wkly_wage) ~ workers_per_estab + industry_clean,
+                data = qcew_clean |> filter(!is.na(annual_avg_wkly_wage),
+                                            !is.na(workers_per_estab)))
+  wage_lm_glance <- broom::glance(wage_lm)
+  wage_lm_tidy   <- broom::tidy(wage_lm)
+  wage_lm_aug    <- broom::augment(wage_lm)
 
   # --- END STEP 7 -------------------------------------------------------------
 
-  output$kpi_r2    <- renderValueBox({ valueBox("TODO", "Adjusted R² (from broom::glance)", color = "light-blue", width = NULL) })
-  output$kpi_n     <- renderValueBox({ valueBox("TODO", "Model Sample Size (N)", color = "teal", width = NULL) })
-  output$kpi_fstat <- renderValueBox({ valueBox("TODO", "F-Statistic & p-value", color = "green", width = NULL) })
-
+  output$kpi_r2 <- renderValueBox({
+    valueBox(round(wage_lm_glance$r.squared, 3), "R² (variance explained)",
+             color = "light-blue", width = NULL)
+  })
+  output$kpi_n <- renderValueBox({
+    valueBox(comma(wage_lm_glance$nobs), "Model sample size (N)",
+             color = "teal", width = NULL)
+  })
+  output$kpi_fstat <- renderValueBox({
+    valueBox(paste0(round(wage_lm_glance$statistic, 1),
+                    " (p=", format.pval(wage_lm_glance$p.value, digits = 2), ")"),
+             "F-statistic", color = "green", width = NULL)
+  })
+  
   output$lm_coef_table <- renderTable({
-    # TODO: Return broom::tidy(my_lm) with plain-English slope interpretations
-    tibble(Term = "TODO", Estimate = "-", `p-value` = "-", `Plain-English Meaning` = "Run broom::tidy(my_lm) here")
+    wage_lm_tidy |>
+      mutate(
+        `Plain-English Meaning` = case_when(
+          term == "(Intercept)" ~ "Baseline log-wage (Accommodation Food Services)",
+          term == "workers_per_estab" ~ paste0(
+            "Each +1 worker/estab → +", round((exp(estimate) - 1) * 100, 2),
+            "% weekly wage"),
+          TRUE ~ paste0("Industry shift vs baseline: ",
+                        str_remove(term, "industry_clean"))
+        )
+      ) |>
+      select(Term = term, Estimate = estimate, `Std. Error` = std.error,
+             `t-statistic` = statistic, `p-value` = p.value,
+             `Plain-English Meaning`)
   }, striped = TRUE, width = "100%")
-
+  
+  
   output$pred_table <- renderTable({
-    # TODO: Build a 1-row newdata tibble from input$pred_* and call predict(my_lm, newdata, interval = "confidence")
-    tibble(Metric = c("Predicted Wage", "95% Confidence Interval", "Benchmark Comparison"),
-           Value  = c("TODO: call predict(my_lm, newdata)", "TODO", "TODO"))
+    new_df <- tibble(workers_per_estab = input$pred_wpe,
+                     industry_clean = input$pred_industry)
+    p <- predict(wage_lm, newdata = new_df, interval = "confidence")
+    tibble(
+      Metric = c("Predicted weekly wage", "95% CI lower", "95% CI upper"),
+      Value  = c(dollar(round(exp(p[1]))),
+                 dollar(round(exp(p[2]))),
+                 dollar(round(exp(p[3]))))
+    )
   }, striped = TRUE, width = "100%")
-
-  output$pred_plot     <- renderPlot({ placeholder_plot("TODO: Plot industry distribution with vertical line at predicted wage") }, res = 96)
-  output$lm_trend_plot <- renderPlot({ placeholder_plot("TODO: Add scatter + geom_smooth(method = 'lm')") }, res = 96)
-  output$lm_resid_plot <- renderPlot({ placeholder_plot("TODO: Add Residuals vs. Fitted diagnostic plot (broom::augment)") }, res = 96)
+  
+  output$pred_plot <- renderPlot({
+    d <- qcew_clean |> filter(industry_clean == input$pred_industry)
+    new_df <- tibble(workers_per_estab = input$pred_wpe,
+                     industry_clean = input$pred_industry)
+    pred <- predict(wage_lm, newdata = new_df, interval = "confidence")
+    pred_wage <- exp(pred[1])
+    ggplot(d, aes(workers_per_estab, annual_avg_wkly_wage)) +
+      geom_point(alpha = 0.15, size = 0.5) +
+      geom_vline(xintercept = input$pred_wpe, color = "red", linetype = "dashed") +
+      geom_hline(yintercept = pred_wage, color = "red", linetype = "dashed") +
+      scale_y_continuous(labels = dollar) +
+      labs(title = paste("Predicted:", dollar(round(pred_wage)), "—", input$pred_industry),
+           x = "Workers per establishment", y = "Weekly wage (USD)",
+           caption = "Source: U.S. Bureau of Labor Statistics") +
+      theme_bls()
+  }, res = 96)
+  
+  output$lm_trend_plot <- renderPlot({
+    ggplot(qcew_clean, aes(workers_per_estab, annual_avg_wkly_wage)) +
+      geom_point(alpha = 0.15, size = 0.5) +
+      geom_smooth(method = "lm", color = "firebrick") +
+      scale_y_continuous(labels = dollar) +
+      labs(title = "Weekly wage vs workplace size",
+           x = "Workers per establishment", y = "Weekly wage (USD)",
+           caption = "Source: U.S. Bureau of Labor Statistics") +
+      theme_bls()
+  }, res = 96)
+  
+  output$lm_resid_plot <- renderPlot({
+    ggplot(wage_lm_aug, aes(.fitted, .resid)) +
+      geom_point(alpha = 0.2, size = 0.5) +
+      geom_hline(yintercept = 0, color = "red", linetype = "dashed") +
+      labs(title = "Residuals vs fitted",
+           x = "Fitted log(wage)", y = "Residual",
+           caption = "Source: U.S. Bureau of Labor Statistics") +
+      theme_bls()
+  }, res = 96)
+  
 }
 
 # ==============================================================================
