@@ -98,27 +98,23 @@ state_lookup <- tibble(
 #
 # 1a. Uncomment and load the CSVs you plan to use from `data/`:
 # --- YOUR CODE HERE (STEP 1a: Load CSVs from data/) --------------------------
-# qcew_raw <- read_csv(
-#   "data/bls_qcew_county.csv",
-#   col_types = cols(area_fips = col_character(), industry_code = col_character(), .default = col_guess()),
-#   show_col_types = FALSE
-# )
-# ts_raw   <- read_csv("data/bls_timeseries.csv", show_col_types = FALSE)
-# oews_nat <- read_csv(
-#   "data/bls_oews_national.csv",
-#   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
-#   show_col_types = FALSE
-# )
-# oews_msa <- read_csv(
-#   "data/bls_oews_msa.csv",
-#   col_types = cols(area = col_character(), occ_code = col_character(), .default = col_guess()),
-#   show_col_types = FALSE
-# )
 
+qcew_raw <- read_csv("data/bls_qcew_county.csv",
+                     col_types = cols(area_fips = col_character(), .default = col_guess()),
+                     show_col_types = FALSE)
+ts_raw   <- read_csv("data/bls_timeseries.csv", show_col_types = FALSE)
+oews_nat_raw <- read_csv("data/bls_oews_national.csv",
+                         col_types = cols(area = col_character(), occ_code = col_character(),
+                                          .default = col_guess()),
+                         show_col_types = FALSE)
+oews_msa_raw <- read_csv("data/bls_oews_msa.csv",
+                         col_types = cols(area = col_character(), occ_code = col_character(),
+                                          .default = col_guess()),
+                         show_col_types = FALSE)
 
 # --- END STEP 1a -------------------------------------------------------------
 
-# 1b. TODO (Task 2): Write your data audit, cleaning, and feature-engineering code here!
+# 1b. done (Task 2): Write your data audit, cleaning, and feature-engineering code here!
 #   - Audit missing values (e.g., 2025-10-01 time-series gaps, OEWS hourly/top-coded NAs)
 #   - Filter non-county rows ending in 000/999 and territories (> "56") in QCEW
 #   - Filter to ONE o_group level in OEWS (e.g., "detailed" or "major") because OEWS
@@ -127,8 +123,58 @@ state_lookup <- tibble(
 #   - Guard against zero/non-positive values and apply employment floors where needed
 #   - Engineer derived features for your chosen focus area (e.g., Real_Wage,
 #     quits_to_layoffs, workers_per_estab, spread_ratio, pay_skew, Metro Pay Premium)
-# --- YOUR CODE HERE (STEP 1b: Clean, Audit & Engineer Features) --------------
 
+
+# --- YOUR CODE HERE (STEP 1b: Clean, Audit & Engineer Features) --------------
+# QCEW: drop non-county, Total, territories, non-positive
+qcew_clean <- qcew_raw |>
+  filter(!str_detect(area_fips, "(000|999)$"),
+         industry_label != "Total_All_Industries",
+         str_sub(area_fips, 1, 2) <= "56",
+         annual_avg_wkly_wage > 0,
+         annual_avg_emplvl > 0,
+         annual_avg_estabs > 0) |>
+  mutate(workers_per_estab = annual_avg_emplvl / annual_avg_estabs,
+         state_fips = str_sub(area_fips, 1, 2),
+         industry_clean = str_replace_all(industry_label, "_", " ")) |>
+  left_join(state_lookup, by = "state_fips")
+
+# OEWS: coerce suppression markers, engineer features
+clean_oews <- function(df) {
+  num_cols <- c("a_mean","a_median","a_pct10","a_pct25","a_pct75","a_pct90",
+                "h_mean","h_median","h_pct10","h_pct90","tot_emp","loc_quotient")
+  df |>
+    mutate(across(any_of(num_cols), ~suppressWarnings(as.numeric(.)))) |>
+    mutate(spread_ratio = a_pct90 / a_pct10,
+           pay_skew     = (a_mean - a_median) / a_median)
+}
+oews_nat <- clean_oews(oews_nat_raw)
+oews_msa <- clean_oews(oews_msa_raw)
+
+# Timeseries: keep 2025-10 NA row BEFORE lag, pivot wide, engineer
+ts_wide <- ts_raw |>
+  filter(!str_detect(series_id, "M13")) |>
+  select(date, metric, value) |> 
+  pivot_wider(names_from = metric, values_from = value) |>
+  arrange(date)
+
+cpi_base <- ts_wide |> filter(date == as.Date("2025-12-01")) |> pull(CPI_All_Items)
+if (length(cpi_base) == 0 || is.na(cpi_base)) {
+  cpi_base <- ts_wide |> filter(!is.na(CPI_All_Items)) |> slice_max(date) |> pull(CPI_All_Items)
+}
+
+ts_wide <- ts_wide |>
+  mutate(Real_Wage        = Avg_Hourly_Earnings_Private * (cpi_base / CPI_All_Items),
+         quits_to_layoffs = JOLTS_Quits_k / JOLTS_Layoffs_Discharges_k)
+
+# Era dataset for hypothesis test
+era_df <- ts_wide |>
+  filter(!is.na(Real_Wage)) |>
+  mutate(era = case_when(
+    date >= as.Date("2015-01-01") & date <= as.Date("2019-12-01") ~ "2015-2019",
+    date >= as.Date("2021-01-01") & date <= as.Date("2025-12-01") ~ "2021-2025",
+    TRUE ~ NA_character_)) |>
+  filter(!is.na(era))
 
 # --- END STEP 1b -------------------------------------------------------------
 
