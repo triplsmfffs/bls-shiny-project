@@ -182,7 +182,7 @@ era_df <- ts_wide |>
 filter_choices <- sort(unique(qcew_clean$industry_clean))
 
 # ==============================================================================
-# TODO (STEP 2): RUN YOUR STATISTICAL HYPOTHESIS TEST (Task 5A)
+# done (STEP 2): RUN YOUR STATISTICAL HYPOTHESIS TEST (Task 5A)
 # ==============================================================================
 # Run your Module 18 statistical hypothesis test here (t.test, aov, chisq.test,
 # or cor.test). Note: Linear regression model building (lm()) goes LAST in
@@ -192,7 +192,8 @@ filter_choices <- sort(unique(qcew_clean$industry_clean))
 #   my_test <- aov(your_outcome ~ your_group, data = your_clean_df)  # or t.test / chisq.test / cor.test
 #   my_test_summary <- broom::tidy(my_test)
 # --- YOUR CODE HERE (STEP 2: Statistical Hypothesis Test) --------------------
-
+wage_ttest      <- t.test(Real_Wage ~ era, data = era_df)
+wage_ttest_tidy <- broom::tidy(wage_ttest)
 
 # --- END STEP 2 --------------------------------------------------------------
 
