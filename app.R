@@ -85,7 +85,7 @@ state_lookup <- tibble(
 )
 
 # ==============================================================================
-# TODO (STEP 1): LOAD & CLEAN YOUR BLS DATASETS (AT THE TOP OF app.R)
+# done (STEP 1): LOAD & CLEAN YOUR BLS DATASETS (AT THE TOP OF app.R)
 # ==============================================================================
 # Put your data-loading, auditing, cleaning, and feature-engineering R code
 # right here in the TOP section of app.R (above `ui <-` and `server <-`).
@@ -470,20 +470,23 @@ ui <- dashboardPage(
     tabItems(
       # =======================================================================
       # TAB 1: OVERVIEW & DATA AUDIT (Task 1 & Task 2)
-      # TODO (STEP 3): Replace the title, lens, and research questions below
+      # done (STEP 3): Replace the title, lens, and research questions below
       # =======================================================================
       tabItem(
         tabName = "overview",
         fluidRow(
           box(
             width = 12, status = "primary",
-            h3("TODO: Your Project Title Here (BLS Labor Market Data Story)", style = "margin-top: 0; font-weight: 600;"),
-            p("TODO: Briefly state your Task 1 Focus Area (e.g., Wages/Inflation/Turnover, Industry Spotlight, Geographic Divide, or Career Earnings) and which 2+ BLS datasets you are analyzing.",
+            h3("Where Work Pays: U.S. Wages, Inflation & Geography (2015–2025)",
+               style = "margin-top: 0; font-weight: 600;"),
+            p("Focus lens: Wages, Inflation & Geography. Datasets: BLS Time Series (CPI, CES, JOLTS, LAUS) + QCEW county wages + OEWS occupation percentiles across 300+ MSAs.",
               style = "color: #4a5568;"),
             tags$ol(
-              tags$li("TODO: Research Question 1..."),
-              tags$li("TODO: Research Question 2..."),
-              tags$li("TODO: Research Question 3...")
+              tags$li("Are private-sector wages keeping pace with CPI (all items, shelter, food, energy) between 2015 and 2025?"),
+              tags$li("How did the quits-to-layoffs ratio shift across the 2015–2019, 2020, 2021–2023, and 2024–2025 eras?"),
+              tags$li("How unequal are county weekly wages within each industry, and which sectors concentrate in high-wage counties?"),
+              tags$li("Do metros with higher occupational concentration (location quotient) pay a premium for the same job?"),
+              tags$li("Which occupations have the widest entry-to-senior pay gap (a_pct90 minus a_pct10)?")
             )
           )
         ),
@@ -500,13 +503,23 @@ ui <- dashboardPage(
           box(
             title = "Data Cleaning & Audit Summary (Task 2)",
             status = "warning", solidHeader = TRUE, width = 6,
-            p("TODO: Summarize how you handled missing values (e.g., 2025-10-01 NAs or OEWS suppression), non-county 000/999 rows, territories, and o_group filtering."),
+            p("October 2025: CPI and unemployment are NA due to the 2025 appropriations lapse
+              — kept as NA to preserve monthly lag alignment. 
+              OEWS: '*', '#', '**' suppression markers coerced to NA; 
+              top-coded roles (CEOs, surgeons) lack a_pct90. QCEW: dropped area_fips ending 000/999,
+              dropped Total_All_Industries, kept FIPS <= 56, dropped non-positive wages. 
+              County sums differ slightly from BLS US000 because disclosure-suppressed 
+              counties (code 'N') are excluded."),
             tableOutput("audit_table")
           ),
           box(
             title = "Engineered Features Summary (Task 2)",
             status = "success", solidHeader = TRUE, width = 6,
-            p("TODO: List the derived features you created (e.g., Real_Wage, workers_per_estab, spread_ratio, Metro Pay Premium)."),
+            p("Real_Wage (inflation-adjusted hourly pay), 
+              quits_to_layoffs (worker bargaining power), 
+              workers_per_estab (average workplace size), 
+              spread_ratio (p90 / p10 career upside), 
+              and pay_skew ((mean − median) / median top-heaviness)."),
             tableOutput("features_table")
           )
         )
@@ -669,31 +682,53 @@ server <- function(input, output, session) {
 
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
-    # TODO: Replace with a real dataset count (e.g., comma(nrow(qcew_clean)))
-    valueBox("TODO", "Dataset 1 Clean Rows", color = "light-blue", width = NULL)
+    valueBox(comma(nrow(qcew_clean)), "QCEW County Clean Rows", color = "light-blue", width = NULL)
   })
   output$kpi_overview_2 <- renderValueBox({
-    # TODO: Replace with a second dataset count (e.g., comma(nrow(ts_wide)))
-    valueBox("TODO", "Dataset 2 Clean Rows", color = "teal", width = NULL)
+    valueBox(comma(nrow(ts_wide)), "Monthly TimeSeries Clean Rows", color = "teal", width = NULL)
   })
   output$kpi_overview_3 <- renderValueBox({
-    # TODO: Replace with a third high-level KPI (e.g., number of industries, metros, or years)
-    valueBox("TODO", "Groups / Time Span", color = "purple", width = NULL)
+    valueBox(length(unique(qcew_clean$industry_clean)), "Private industries (2015–2025)",
+             icon = icon("industry"), color = "purple", width = NULL)
   })
 
   output$audit_table <- renderTable({
-    # TODO (Task 2): Build a summary tibble of your real audit counts (raw vs. dropped vs. clean)
     tibble(
-      `Audit Check` = c("TODO: Missing values / 2025-10-01 NAs", "TODO: Non-county / territory / o_group filter"),
-      Result        = c("Add your counts here", "Add your counts here")
+      `Audit Check` = c(
+        "2025-10-01 NA gap (appropriations lapse)",
+        "OEWS suppression markers → NA",
+        "QCEW raw → clean rows",
+        "QCEW territories excluded (FIPS > 56)",
+        "QCEW industries kept (Total dropped)"
+      ),
+      Result = c(
+        paste0(sum(is.na(ts_raw$value)), " NA values in raw timeseries"),
+        paste0(sum(is.na(oews_nat$a_pct90)), " NA a_pct90 in OEWS national"),
+        paste0(nrow(qcew_raw), " → ", nrow(qcew_clean), " rows"),
+        "PR (72) and VI (78) excluded",
+        paste0(length(unique(qcew_clean$industry_clean)), " private sectors")
+      )
     )
   }, striped = TRUE, width = "100%")
-
+  
   output$features_table <- renderTable({
-    # TODO (Task 2): List the derived features you engineered and what each measures
     tibble(
-      Feature = c("TODO: Feature 1", "TODO: Feature 2"),
-      Meaning = c("Explain what Feature 1 measures", "Explain what Feature 2 measures")
+      Feature = c("Real_Wage", "quits_to_layoffs", "workers_per_estab",
+                  "spread_ratio", "pay_skew"),
+      Formula = c(
+        "Avg_Hourly_Earnings × (CPI_base / CPI_All_Items)",
+        "JOLTS_Quits_k / JOLTS_Layoffs_Discharges_k",
+        "annual_avg_emplvl / annual_avg_estabs",
+        "a_pct90 / a_pct10",
+        "(a_mean − a_median) / a_median"
+      ),
+      Meaning = c(
+        "Inflation-adjusted hourly pay",
+        "Worker bargaining power",
+        "Average workplace size",
+        "Career earnings upside",
+        "Top-heaviness of pay"
+      )
     )
   }, striped = TRUE, width = "100%")
 
