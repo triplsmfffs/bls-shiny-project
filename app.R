@@ -178,8 +178,8 @@ era_df <- ts_wide |>
 
 # --- END STEP 1b -------------------------------------------------------------
 
-# TODO: Replace with real dropdown choices from your cleaned dataset (e.g., sort(unique(qcew_clean$industry_clean)))
-filter_choices <- c("TODO: Load your data in STEP 1")
+# done: Replace with real dropdown choices from your cleaned dataset (e.g., sort(unique(qcew_clean$industry_clean)))
+filter_choices <- sort(unique(qcew_clean$industry_clean))
 
 # ==============================================================================
 # TODO (STEP 2): RUN YOUR STATISTICAL HYPOTHESIS TEST (Task 5A)
