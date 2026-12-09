@@ -203,9 +203,9 @@ wage_ttest_tidy <- broom::tidy(wage_ttest)
 # ==============================================================================
 ui <- dashboardPage(
   skin = "blue",
-
+  
   dashboardHeader(title = "BLS Final Project", titleWidth = 260),
-
+  
   dashboardSidebar(
     width = 260,
     div(class = "sidebar-section-label", "Navigation"),
@@ -215,7 +215,7 @@ ui <- dashboardPage(
       menuItem("Data Story & Charts",    tabName = "charts",   icon = icon("chart-bar")),
       menuItem("Test, lm() & Predictor", tabName = "model",    icon = icon("calculator"))
     ),
-
+    
     # --- Sidebar Filters for Tab 2 (Charts) ---
     # TODO (STEP 4A): Customize these inputs to match your chosen focus area & charts
     conditionalPanel(
@@ -224,10 +224,26 @@ ui <- dashboardPage(
         class = "sidebar-filter-card",
         div(class = "sidebar-card-title", icon("sliders-h"), " Chart Filters"),
         selectInput("selected_industry", "Category / Sector Filter", choices = filter_choices),
-        sliderInput("min_emp", "Minimum County Employment", min = 0, max = 5000, value = 50, step = 50)
+        sliderInput("min_emp", "Minimum Jobs per County", min = 0, max = 5000, value = 50, step = 50),
+        hr(),
+        sliderInput( # new slider for chart 2 and 3
+          "year_range",
+          "Time Period (Years)",
+          min = 2015, max = 2025, value = c(2015, 2025), step = 1, sep = ""),
+        # for Chart 4 slider
+        hr(),
+        sliderInput(
+          "start_rank",
+          "Starting Rank",
+          min = 1,
+          max = 774,
+          value = 1,
+          step = 1,
+          sep = ""
+        ),
       )
     ),
-
+    
     # --- Sidebar Note for Tab 3 (Model) ---
     conditionalPanel(
       condition = "input.tabs == 'model'",
@@ -238,13 +254,13 @@ ui <- dashboardPage(
           style = "font-size: 12px; color: #475569; margin-bottom: 0;")
       )
     ),
-
+    
     div(
       class = "sidebar-footer-note",
       "Source: U.S. Bureau of Labor Statistics (BLS)."
     )
   ),
-
+  
   dashboardBody(
     # --------------------------------------------------------------------------
     # PRE-BUILT RESPONSIVE CSS & JS (OPTIONAL TO EDIT)
@@ -466,7 +482,7 @@ ui <- dashboardPage(
         });
       "))
     ),
-
+    
     tabItems(
       # =======================================================================
       # TAB 1: OVERVIEW & DATA AUDIT (Task 1 & Task 2)
@@ -490,7 +506,7 @@ ui <- dashboardPage(
             )
           )
         ),
-
+        
         # Side-by-side KPI cards (always use width = NULL inside .kpi-row)
         div(
           class = "kpi-row",
@@ -498,7 +514,7 @@ ui <- dashboardPage(
           valueBoxOutput("kpi_overview_2", width = NULL),
           valueBoxOutput("kpi_overview_3", width = NULL)
         ),
-
+        
         fluidRow(
           box(
             title = "Data Cleaning & Audit Summary (Task 2)",
@@ -524,7 +540,7 @@ ui <- dashboardPage(
           )
         )
       ),
-
+      
       # =======================================================================
       # TAB 2: INTERACTIVE DATA STORY & CHARTS (Task 3 + Task 4: 6+ Chart Types)
       # TODO (STEP 4B): Wire your 6+ distinct ggplot2 charts & written insights
@@ -538,14 +554,31 @@ ui <- dashboardPage(
           valueBoxOutput("kpi_weighted_avg", width = NULL),
           valueBoxOutput("kpi_unweighted_med", width = NULL)
         ),
-
-        # Chart 1 + Task 3 Summary Table
+        
+        # ANIQ DONE: Chart 1 + Task 3 Summary Table - Weighted vs. Unweighted): e.g., Violin + Boxplot + Weighted Mean
         fluidRow(
-          box(
-            title = "Chart 1 (Task 3 - Weighted vs. Unweighted): e.g., Violin + Boxplot + Weighted Mean",
+          box( 
+            title = "Chart 1: Typical County vs. Typical Worker",
             status = "primary", solidHeader = TRUE, width = 7,
             plotOutput("chart_1", height = 340),
-            p(tags$b("Insight: "), "TODO: Explain what Chart 1 reveals and note your BLS US000 verification check.", style = "margin-top: 8px; color: #4a5568;")
+            
+            # County employment = 0, there is no minimum employment restriction -
+            # allows us to account for all available county employment
+            p(tags$b("Overall Insight : "), 
+            "Across the five industries, the Information industry has the largest gap 
+            (174.18%) between the unweighted median and employment-weighted weekly wage. 
+            This suggests that employment may be concentrated in higher-paying counties, 
+            although wage distribution skew may also contribute.", 
+            style = "margin-top: 8px; color: #4a5568;"),
+            
+            p(tags$b("BLS Verification: "),
+            "Our county-based weighted weekly wage for the Information
+            industry is $3,394.41, compared to the official 2024 BLS
+            US000 value of $3,355, resulting in a discrepancy of 1.17%.
+            This difference may be due to disclosure suppression
+            and geographical exclusions during data cleaning.",
+            style = "margin-top: 8px; color: #4a5568;"
+            )
           ),
           box(
             title = "Task 3 Summary Table (Typical County vs. Typical Worker)",
@@ -553,30 +586,57 @@ ui <- dashboardPage(
             tableOutput("task3_table")
           )
         ),
-
-        # Charts 2 & 3
+        
+        # ANIQ DONE: Charts 2 (e.g., Indexed Line or Histogram + Density) & 3 (e.g., Calendar Heatmap or Faceted Small Multiples)
         fluidRow(
-          box(
-            title = "Chart 2: TODO (e.g., Indexed Line or Histogram + Density)",
+          box( 
+            title = "Chart 2: Wage Growth vs. Inflation",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_2", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 2.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Overall Insight: "), 
+            "Between January 2015 and December 2025, average private-sector hourly 
+            earnings increased by 49.6%, while consumer prices increased by 38.9%. 
+            This resulted in real wage growth of 7.74%, suggesting an overall improvement 
+            in average purchasing power. The sudden wage spike in 2020 may reflect 
+            pandemic-related changes in workforce composition, while rising inflation 
+            between 2021 and 2023 temporarily narrowed the gap between wage and price growth.", 
+            style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Chart 3: TODO (e.g., Calendar Heatmap or Faceted Small Multiples)",
+            title = "Chart 3: Unemployment Patterns",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("chart_3", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 3.", style = "margin-top: 8px; color: #4a5568;")
+            p(tags$b("Overall Insight: "), 
+            "Between 2015 and 2025, unemployment reached its
+              highest rate of 14.8% in April 2020 during the
+              COVID-19 pandemic. The labor market gradually
+              recovered, with unemployment reaching its lowest
+              rate of 3.4% in April 2023. Although average
+              unemployment increased slightly from 3.62% in
+              2023 to 4.26% in 2025, it remained considerably
+              below pandemic levels. October 2025 is excluded
+              due to missing data.",
+            style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
-        # Charts 4 & 5
+        
+        # ANIQ DONE: Charts 4 (e.g., Dumbbell Range Plot or Horizontal Bar Chart) & 5 (e.g., Scatter / Bubble Plot or State Density)
         fluidRow(
           box(
-            title = "Chart 4: TODO (e.g., Dumbbell Range Plot or Horizontal Bar Chart)",
+            title = "Chart 4: Occupational Wage Dispersion",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("chart_4", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 4.", style = "margin-top: 8px; color: #4a5568;")
+            plotOutput("chart_4", height = "550px"),
+            p(tags$b("Overall Insight: "), 
+              "Across the 781 occupations analyzed, Animal Scientists
+              have the largest annual wage gap ($187,310), while
+              Graders and Sorters of Agricultural Products have the
+              smallest gap ($12,790). The largest gap is approximately
+              14.6 times as large as the smallest. This shows that
+              annual earnings can vary significantly among workers
+              within the same occupation, while occupations such as
+              Cashiers and Fast Food Workers tend to have narrower
+              wage distributions.", 
+              style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
             title = "Chart 5: TODO (e.g., Scatter / Bubble Plot or State Density)",
@@ -585,7 +645,7 @@ ui <- dashboardPage(
             p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 5.", style = "margin-top: 8px; color: #4a5568;")
           )
         ),
-
+        
         # Chart 6
         fluidRow(
           box(
@@ -596,7 +656,7 @@ ui <- dashboardPage(
           )
         )
       ),
-
+      
       # =======================================================================
       # TAB 3: HYPOTHESIS TEST, LINEAR MODEL (lm) & LIVE PREDICTOR (Task 5)
       # TODO (STEP 5): Update labels & prediction inputs to match your lm()
@@ -613,7 +673,7 @@ ui <- dashboardPage(
             tableOutput("hypothesis_test_table")
           )
         ),
-
+        
         # Task 5B: Model Rationale & Goodness-of-Fit KPIs
         fluidRow(
           box(
@@ -628,14 +688,14 @@ ui <- dashboardPage(
               style = "color: #4a5568;")
           )
         ),
-
+        
         div(
           class = "kpi-row",
           valueBoxOutput("kpi_r2", width = NULL),
           valueBoxOutput("kpi_n", width = NULL),
           valueBoxOutput("kpi_fstat", width = NULL)
         ),
-
+        
         # Live Prediction Inputs + Benchmark Plot
         fluidRow(
           box(
@@ -653,7 +713,7 @@ ui <- dashboardPage(
             tableOutput("pred_table")
           )
         ),
-
+        
         # Coefficient Table + Trend & Residual Diagnostics
         fluidRow(
           box(
@@ -662,7 +722,7 @@ ui <- dashboardPage(
             tableOutput("lm_coef_table")
           )
         ),
-
+        
         fluidRow(
           box(
             title = "Linear Trend Plot (geom_smooth(method = 'lm'))",
@@ -693,7 +753,7 @@ ui <- dashboardPage(
 # TODO (STEP 6): FILL IN YOUR SERVER LOGIC (REACTIVES, CHARTS, TABLES, PREDICT)
 # ==============================================================================
 server <- function(input, output, session) {
-
+  
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
     valueBox(comma(nrow(qcew_clean)), "QCEW County Clean Rows", color = "light-blue", width = NULL)
@@ -705,7 +765,7 @@ server <- function(input, output, session) {
     valueBox(length(unique(qcew_clean$industry_clean)), "Private industries (2015–2025)",
              icon = icon("industry"), color = "purple", width = NULL)
   })
-
+  
   output$audit_table <- renderTable({
     tibble(
       `Audit Check` = c(
@@ -745,42 +805,412 @@ server <- function(input, output, session) {
       )
     )
   }, striped = TRUE, width = "100%")
-
+  
   # --- TAB 2 OUTPUTS (Interactive Explorer, Task 3 & 6+ Charts) --------------
   # TODO: Create a reactive() that filters your cleaned dataset using input$selected_industry / input$min_emp
-  # filtered_data <- reactive({ ... })
-
+  # ANIQ: Filter county data based on sidebar selections
+  filtered_data <- reactive({
+    qcew_clean |>
+      filter(
+        industry_clean == input$selected_industry,
+        annual_avg_emplvl >= input$min_emp
+      )
+  })
+  
   output$kpi_total_emp <- renderValueBox({
-    # TODO: Compute a dynamic summary KPI from your reactive filtered dataset
-    valueBox("TODO", "Active Selection KPI 1", color = "light-blue", width = NULL)
+    # ANIQ DONE: Compute a dynamic summary KPI from your reactive filtered dataset
+    total_emp <- sum(
+      filtered_data()$annual_avg_emplvl,
+      na.rm = TRUE
+    )
+    
+    valueBox(
+      comma(total_emp), # in XX,XXX
+      "Total Employment",
+      color = "light-blue",
+      width = NULL
+    )
   })
   output$kpi_weighted_avg <- renderValueBox({
-    # TODO (Task 3): Compute your weighted average here (e.g., employment-weighted wage or workplace size)
-    valueBox("TODO", "Weighted Average (Task 3)", color = "teal", width = NULL)
+    # ANIQ DONE (Task 3): Compute your weighted average here (e.g., employment-weighted wage or workplace size)
+    df <- filtered_data()
+    
+    total_wages <- sum(df$total_annual_wages, na.rm = TRUE)
+    total_emp <- sum(df$annual_avg_emplvl, na.rm = TRUE)
+    
+    weighted_avg <- total_wages / (52 * total_emp) # 52 for the weekly wages
+    # since the original measurement provided by QCEW is in the weekly measurement
+    
+    valueBox(
+      if (total_emp > 0) dollar(weighted_avg) else "N/A",
+      "Weighted Average Weekly Wage",
+      color = "teal",
+      width = NULL
+    )
   })
   output$kpi_unweighted_med <- renderValueBox({
-    # TODO (Task 3): Compute your unweighted geographic median here
-    valueBox("TODO", "Unweighted Median (Task 3)", color = "purple", width = NULL)
-  })
-
-  output$task3_table <- renderTable({
-    # TODO (Task 3): Group by industry/category and compute unweighted median, weighted average, and % gap
-    tibble(
-      Group = "TODO: Group by industry or category",
-      `Unweighted Median` = "TODO",
-      `Weighted Average`  = "TODO",
-      `Gap (%)`           = "TODO"
+    # ANIQ DONE (Task 3): Compute your unweighted geographic median here
+    df <- filtered_data()
+    
+    unweighted_med <- median(
+      df$annual_avg_wkly_wage,
+      na.rm = TRUE
     )
+    
+    valueBox(
+      if (is.na(unweighted_med)) "N/A" else dollar(unweighted_med),
+      "Unweighted Median Weekly Wage",
+      color = "purple",
+      width = NULL
+    )
+  })
+  
+  output$task3_table <- renderTable({
+    # ANIQ DONE (Task 3): Group by industry/category and compute unweighted median, weighted average, and % gap
+    qcew_clean |>
+      filter(annual_avg_emplvl >= input$min_emp) |>
+      group_by(industry_clean) |>
+      summarise(
+        unweighted_med = median(
+          annual_avg_wkly_wage, na.rm = TRUE
+        ),
+        weighted_avg = sum(total_annual_wages, na.rm = TRUE) /
+          (52 * sum(annual_avg_emplvl, na.rm = TRUE)),
+        .groups = "drop"
+      ) |>
+      mutate( # by sub 1, we rem the original baseline and keep only the difference (just like tha same percetage formula)
+        gap = (weighted_avg / unweighted_med - 1) * 100
+      ) |>
+      arrange(desc(gap)) |>
+      transmute( # returns only the columns we specify
+        Group = industry_clean,
+        `Unweighted Median` = scales::dollar(unweighted_med),
+        `Weighted Average` = scales::dollar(weighted_avg),
+        `Gap (%)` = paste0(round(gap, 2), "%")
+      )
   }, striped = TRUE, width = "100%")
+  
+  # ANIQ DONE: Replace each placeholder_plot(...) below with your real ggplot2 charts!
+  output$chart_1 <- renderPlot({
+    df <- filtered_data()
+    
+    # Handle selections with insufficient data
+    validate(
+      need(nrow(df) >= 2, "Not enough counties for this selection.")
+    )
+    # Calculate employment-weighted weekly wage
+    weighted_data <- df |>
+      group_by(industry_clean) |>
+      summarise(
+        weighted_avg = sum(total_annual_wages, na.rm = TRUE) /
+          (52 * sum(annual_avg_emplvl, na.rm = TRUE)),
+        .groups = "drop"
+      )
+    
+    ggplot(df, aes(
+      x = industry_clean,
+      y = annual_avg_wkly_wage
+    )) +
+      # County wage distribution
+      geom_violin(
+        fill = "skyblue",
+        alpha = 0.6
+      ) +
+      # Unweighted median and quartiles
+      geom_boxplot( 
+        width = 0.12,
+        fill = "white"
+      ) +
+      # Employment-weighted average
+      geom_point( 
+        data = weighted_data,
+        aes(
+          x = industry_clean,
+          y = weighted_avg,
+          color = "Weighted Average"
+        ),
+        inherit.aes = FALSE,
+        shape = 18,
+        size = 5
+      ) + # for explanation part
+      scale_color_manual(
+        values = c("Weighted Average" = "darkorange")
+      ) +
+      scale_y_continuous(labels = scales::dollar) +
+      labs(
+        title = "Typical County vs. Typical Worker",
+        subtitle = "County wage distribution and employment-weighted average",
+        x = "Industry",
+        y = "Average Weekly Wage (USD)",
+        color = NULL,
+        caption = "Source: U.S. Bureau of Labor Statistics (QCEW)"
+      ) +
+      theme_bls()
+  }, res = 96)
+  output$chart_2 <- renderPlot({
+    # Select relevant time-series columns
+    df <- ts_wide |>
+      select(
+        date,
+        Avg_Hourly_Earnings_Private,
+        CPI_All_Items
+      ) |>
+      arrange(date)
+    
+    # Identify the first valid common base period
+    base <- df |>
+      filter(
+        !is.na(Avg_Hourly_Earnings_Private),
+        !is.na(CPI_All_Items)
+      ) |>
+      slice(1)
+    
+    # Normalize both measurements to base 100
+    df <- df |>
+      mutate(
+        wage_index = Avg_Hourly_Earnings_Private /
+          base$Avg_Hourly_Earnings_Private * 100,
+        
+        cpi_index = CPI_All_Items /
+          base$CPI_All_Items * 100
+      )
+    
+    # Convert wide format into long format
+    df_long <- df |>
+      select(date, wage_index, cpi_index) |>
+      pivot_longer(
+        cols = c(wage_index, cpi_index),
+        names_to = "metric",
+        values_to = "index_value"
+      ) |>
+      filter( # reactive input
+        year(date) >= input$year_range[1],
+        year(date) <= input$year_range[2]
+      )
+    
+    # Create indexed line chart and apperance
+    ggplot(df_long, aes(
+      x = date,
+      y = index_value,
+      color = metric
+    )) +
+      geom_line(linewidth = 1) +
+      
+      scale_color_manual(
+        values = c(
+          wage_index = "#0072B2",
+          cpi_index = "#D55E00"
+        ),
+        labels = c(
+          wage_index = "Hourly Earnings",
+          cpi_index = "Consumer Price Index"
+        )
+      ) +
+      
+      scale_x_date(
+        date_breaks = "1 year",
+        date_labels = "%Y",
+        expand = expansion(mult = 0.005)
+      ) +
+      
+      labs(
+        title = "Has Wage Growth Kept Up with Inflation?",
+        subtitle = "Monthly private-sector earnings vs. CPI (2015 = 100)",
+        x = "Year",
+        y = "Index (2015 = 100)",
+        color = NULL,
+        caption = "Source: U.S. Bureau of Labor Statistics (CES & CPI)"
+      ) +
+      
+      theme_bls() +
+      theme(
+        axis.text.x = element_text(angle = 45, hjust = 1)
+      )
+    
+  }, res = 96)
+  
+  output$chart_3 <- renderPlot({
+    
+    # Prepare monthly unemployment data
+    df <- ts_wide |>
+      select(date, Unemployment_Rate_Pct) |>
+      mutate(
+        year = year(date),
+        month = month(date, label = TRUE, abbr = TRUE)
+      ) |>
+      filter(
+        year >= input$year_range[1],
+        year <= input$year_range[2]
+      )
+    
+    # Create calendar heatmap
+    ggplot(df, aes(
+      x = month,
+      y = factor(year),
+      fill = Unemployment_Rate_Pct
+    )) +
+      geom_tile(color = "#E2E8F0", linewidth = 0.3) + 
+      # NA text on the heatmap
+      geom_text(
+        data = df |> filter(is.na(Unemployment_Rate_Pct)),
+        label = "NA",
+        color = "white",
+        size = 3
+      ) +
+      
+      scale_fill_gradientn(
+        colors = c(
+          "#2166AC",
+          "#67A9CF",
+          "#B8D9E8",
+          "#F4B183",
+          "#D6604D",
+          "#B2182B"
+        ),
+        na.value = "#374151",
+        limits = range(
+          ts_wide$Unemployment_Rate_Pct,
+          na.rm = TRUE
+        ),
+        labels = scales::label_number(suffix = "%")
+      ) +
+      
+      scale_y_discrete(limits = rev) +
+      
+      labs(
+        title = "Monthly Unemployment Patterns",
+        subtitle = "U.S. unemployment rates by month and year",
+        x = "Month",
+        y = "Year",
+        fill = "Unemployment Rate",
+        caption = "Source: U.S. Bureau of Labor Statistics (CPS). (NA = Missing data)"
+      ) +
+      
+      theme_bls() +
+      theme(
+        panel.grid = element_blank(),
+        legend.position = "bottom"
+      )
+  }, res = 96)
+  
+  # DONE ANIQ for chart 4: Prepare occupational wage rankings for slide
+  occupation_ranked <- oews_nat |>
+    filter(
+      o_group == "detailed",
+      !is.na(a_pct10),
+      !is.na(a_pct90),
+      a_pct10 > 0,
+      a_pct90 >= a_pct10
+    ) |>
+    mutate(
+      wage_gap = a_pct90 - a_pct10
+    ) |>
+    arrange(desc(wage_gap), occ_title) |>
+    mutate(
+      rank = row_number()
+    )
+  
+  # Update maximum starting rank
+  updateSliderInput(
+    session,
+    "start_rank",
+    max = nrow(occupation_ranked) - 8 + 1
+  )
+  
+  output$chart_4 <- renderPlot({
+  
+    # Prepare and rank occupations by wage gap
+    n <- 8
+    
+    df <- occupation_ranked |>
+      filter(
+        rank >= input$start_rank,
+        rank < input$start_rank + n
+      )
+    
+    # Create dumbbell chart
+    ggplot(df, aes(
+      y = reorder(occ_title, wage_gap)
+    )) +
+      geom_segment(
+        aes(
+          x = a_pct10,
+          xend = a_pct90,
+          yend = reorder(occ_title, wage_gap)
+        ),
+        color = "gray60",
+        linewidth = 1.2
+      ) +
+      
+      geom_point(
+        aes(x = a_pct10, color = "10th Percentile"),
+        size = 3
+      ) +
+      
+      geom_point(
+        aes(x = a_pct90, color = "90th Percentile"),
+        size = 3
+      ) +
+      
+      scale_color_manual(
+        values = c(
+          "10th Percentile" = "#0072B2",
+          "90th Percentile" = "#D55E00"
+        )
+      ) +
+      
+      scale_y_discrete(
+        labels = function(x) stringr::str_wrap(x, width = 30)
+      ) +
+      
+      scale_x_continuous(
+        # to ensure the difference of the x-aixs and it doesnt change whew change the slider
+        limits = c(0, max(occupation_ranked$a_pct90)),
+        labels = scales::label_dollar(
+          scale = 0.001,
+          suffix = "k"
+        )
+      ) +
+      
+      labs(
+        title = "Annual Wage Dispersion by Occupation",
+        subtitle = paste0("10th and 90th percentile annual wages\n",
+          "Ranks ", min(df$rank),"–", max(df$rank),
+          " of ", nrow(occupation_ranked),
+          " occupations"
+        ),
+        x = "Annual Wage (USD)",
+        y = NULL,
+        color = NULL,
+        caption = "Source: U.S. Bureau of Labor Statistics (OEWS)"
+      ) +
+      
+      theme_bls() +
+      theme(
+        axis.text.y = element_text(size = 9),
+        axis.text.x = element_text(size = 10),
+        panel.grid.major.y = element_blank(),
+        panel.grid.minor = element_blank(),
+        legend.position = "top",
+        legend.justification = "center",
+        plot.caption.position = "plot",
+        plot.caption = element_text(
+          hjust = 0.5
+        ),
+        plot.title.position = "plot", # aligns the title relative to the entire plot
+        plot.title = element_text(
+          hjust = 0.5,
+          face = "bold"
+        ),
+        plot.subtitle = element_text(
+          hjust = 0.5
+        ),
+      )
+  }, res = 96)
 
-  # TODO: Replace each placeholder_plot(...) below with your real ggplot2 charts!
-  output$chart_1 <- renderPlot({ placeholder_plot("TODO: Add Chart 1 (e.g., Violin + Boxplot + Weighted Mean)") }, res = 96)
-  output$chart_2 <- renderPlot({ placeholder_plot("TODO: Add Chart 2 (e.g., Indexed Line or Histogram + Density)") }, res = 96)
-  output$chart_3 <- renderPlot({ placeholder_plot("TODO: Add Chart 3 (e.g., Calendar Heatmap or Faceted Small Multiples)") }, res = 96)
-  output$chart_4 <- renderPlot({ placeholder_plot("TODO: Add Chart 4 (e.g., Dumbbell Range or Horizontal Bar Chart)") }, res = 96)
   output$chart_5 <- renderPlot({ placeholder_plot("TODO: Add Chart 5 (e.g., Scatter / Bubble Plot or State Density)") }, res = 96)
   output$chart_6 <- renderPlot({ placeholder_plot("TODO: Add Chart 6 (e.g., Choropleth Map, Treemap, or Beeswarm Plot)") }, res = 96)
-
+  
   # --- done TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
     d <- wage_ttest$estimate[["mean in group 2021-2025"]] - wage_ttest$estimate[["mean in group 2015-2019"]]
@@ -800,7 +1230,7 @@ server <- function(input, output, session) {
         format.pval(wage_ttest$p.value, digits = 3), ").")
     )
   }, striped = TRUE, width = "100%")
-
+  
   # ============================================================================
   # TODO (STEP 7 - LAST, AFTER EDA): MODEL BUILDING (lm()), DIAGNOSTICS & PREDICT
   # ============================================================================
@@ -821,9 +1251,9 @@ server <- function(input, output, session) {
   wage_lm_glance <- broom::glance(wage_lm)
   wage_lm_tidy   <- broom::tidy(wage_lm)
   wage_lm_aug    <- broom::augment(wage_lm)
-
+  
   # --- END STEP 7 -------------------------------------------------------------
-
+  
   output$kpi_r2 <- renderValueBox({
     valueBox(round(wage_lm_glance$r.squared, 3), "R² (variance explained)",
              color = "light-blue", width = NULL)
