@@ -39,6 +39,7 @@ library(tidyverse)
 library(lubridate)
 library(scales)
 library(broom)
+library(plotly) # for chart 6
 
 # Shared colorblind-safe ggplot2 theme (feel free to customize)
 theme_bls <- function(base_size = 12) {
@@ -204,8 +205,8 @@ wage_ttest_tidy <- broom::tidy(wage_ttest)
 ui <- dashboardPage(
   skin = "blue",
   
-  dashboardHeader(title = "BLS Final Project", titleWidth = 260),
-  
+  dashboardHeader(title = "Where Work Pays — U.S. Labor Market"),
+
   dashboardSidebar(
     width = 260,
     div(class = "sidebar-section-label", "Navigation"),
@@ -217,20 +218,64 @@ ui <- dashboardPage(
     ),
     
     # --- Sidebar Filters for Tab 2 (Charts) ---
-    # TODO (STEP 4A): Customize these inputs to match your chosen focus area & charts
+    # DONE ANIQ (STEP 4A): Customize these inputs to match your chosen focus area & charts
     conditionalPanel(
       condition = "input.tabs == 'charts'",
       div(
         class = "sidebar-filter-card",
         div(class = "sidebar-card-title", icon("sliders-h"), " Chart Filters"),
         selectInput("selected_industry", "Category / Sector Filter", choices = filter_choices),
-        sliderInput("min_emp", "Minimum Jobs per County", min = 0, max = 5000, value = 50, step = 50),
+        sliderInput("min_emp", "Minimum Jobs per County", min = 0, max = 5000, value = 1000, step = 50),
         hr(),
-        sliderInput( # new slider for chart 2 and 3
+        # DONE ANIQ: the sliders
+        # slider for chart 2,3,4 with 3 buttons with CSS grid layout for precise control
+        tags$label("Economic Period"),
+        
+        tags$div(
+          #creates two equally sized columns
+          style = "
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr)); 
+            gap: 4px;
+            margin-bottom: 10px;
+          ",
+          actionButton(
+            "era_pre", "Pre-COVID",
+            width = "100%",
+            class = "btn-sm"
+          ),
+          
+          actionButton(
+            "era_pandemic", "COVID",
+            width = "100%",
+            class = "btn-sm"
+          ),
+          
+          actionButton(
+            "era_recovery", "Recovery",
+            width = "100%",
+            class = "btn-sm"
+          ),
+          
+          actionButton(
+            "era_recent", "Recent",
+            width = "100%",
+            class = "btn-sm"
+          ),
+          
+          actionButton(
+            "era_all", "All Years",
+            width = "100%",
+            class = "btn-sm",
+            style = "grid-column: span 2;"
+          )
+        ),
+        # additional slider for chart 2, 3, 4
+        sliderInput( 
           "year_range",
           "Time Period (Years)",
           min = 2015, max = 2025, value = c(2015, 2025), step = 1, sep = ""),
-        # for Chart 4 slider
+        # for Chart 5 slider
         hr(),
         sliderInput(
           "start_rank",
@@ -241,6 +286,15 @@ ui <- dashboardPage(
           step = 1,
           sep = ""
         ),
+        hr(), # we use selectize so that user can search it up
+        selectizeInput(
+          inputId = "selected_occupation",
+          label = "Metropolitan Occupation",
+          choices = sort(unique(
+            oews_msa$occ_title[oews_msa$o_group == "detailed"]
+          )),
+          selected = "Software Developers" # by default
+        )
       )
     ),
     
@@ -272,6 +326,33 @@ ui <- dashboardPage(
     tags$head(
       tags$style(HTML("
         /* Modern clean header & light pill-based sidebar navigation */
+        /* Header title -- improved arrangement version */
+        .main-header .logo {
+          position: absolute;
+          left: 50px;
+          width: auto !important;
+          max-width: calc(100% - 60px);
+          background: transparent !important;
+          text-align: left;
+          white-space: nowrap;
+          font-size: 18px;
+          font-weight: bold;
+          z-index: 1001;
+        }
+        
+        /* Navigation bar */
+        .main-header .navbar {
+          margin-left: 0 !important;
+        }
+        
+        /* Sidebar toggle */
+        .main-header .navbar .sidebar-toggle {
+          float: left;
+          margin-left: 0 !important;
+        }
+        
+        /* Header title -- improved arrangement version */
+
         .skin-blue .main-header .logo {
           background-color: #1e3a5f;
           font-weight: 700;
@@ -559,31 +640,40 @@ ui <- dashboardPage(
         fluidRow(
           box( 
             title = "Chart 1: Typical County vs. Typical Worker",
-            status = "primary", solidHeader = TRUE, width = 7,
+            status = "primary", solidHeader = TRUE, width = 6,
+            p(
+              "This violin plot illustrates the distribution of average weekly 
+              wages across counties within the selected industry. Wider sections 
+              indicate a higher concentration of counties at a particular wage 
+              level, while the boxplot summarizes the distribution. The weighted 
+              mean accounts for differences in county employment."
+            ),
             plotOutput("chart_1", height = 340),
             
-            # County employment = 0, there is no minimum employment restriction -
-            # allows us to account for all available county employment
-            p(tags$b("Overall Insight : "), 
-            "Across the five industries, the Information industry has the largest gap 
-            (174.18%) between the unweighted median and employment-weighted weekly wage. 
-            This suggests that employment may be concentrated in higher-paying counties, 
-            although wage distribution skew may also contribute.", 
-            style = "margin-top: 8px; color: #4a5568;"),
-            
-            p(tags$b("BLS Verification: "),
-            "Our county-based weighted weekly wage for the Information
-            industry is $3,394.41, compared to the official 2024 BLS
-            US000 value of $3,355, resulting in a discrepancy of 1.17%.
-            This difference may be due to disclosure suppression
-            and geographical exclusions during data cleaning.",
-            style = "margin-top: 8px; color: #4a5568;"
-            )
           ),
           box(
             title = "Task 3 Summary Table (Typical County vs. Typical Worker)",
-            status = "info", solidHeader = TRUE, width = 5,
-            tableOutput("task3_table")
+            status = "info", solidHeader = TRUE, width = 6,
+            tableOutput("task3_table"),
+            # County employment = 0, there is no minimum employment restriction -
+            # allows us to account for all available county employment
+            
+            p(tags$b("Overall Insight : "), 
+              "Across the five industries, before applying the minimum employment 
+              filter, the Information industry has the largest gap (174.18%) 
+              between the unweighted median and employment-weighted weekly wage. 
+              This suggests that employment may be concentrated in higher-paying 
+              counties, although wage distribution skew may also contribute.", 
+              style = "margin-top: 8px; color: #4a5568;"),
+            
+            p(tags$b("BLS Verification: "),
+              "Using unfiltered county-level data, our weighted weekly wage for 
+              the Information industry is $3,394.41, compared to the official 2024 
+              BLS US000 value of $3,355, resulting in a discrepancy of 1.17%. 
+              This difference may be due to disclosure suppression and 
+              geographical exclusions during data cleaning.",
+              style = "margin-top: 8px; color: #4a5568;"
+            )
           )
         ),
         
@@ -592,7 +682,13 @@ ui <- dashboardPage(
           box( 
             title = "Chart 2: Wage Growth vs. Inflation",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("chart_2", height = 330),
+            p(
+              "This line chart compares changes in wages and consumer prices over 
+              time using a common base index. It allows users to examine whether 
+              wage growth has kept pace with inflation and explore changes in 
+              purchasing power over the selected period."
+            ),
+            plotOutput("chart_2", height = 350),
             p(tags$b("Overall Insight: "), 
             "Between January 2015 and December 2025, average private-sector hourly 
             earnings increased by 49.6%, while consumer prices increased by 38.9%. 
@@ -605,7 +701,13 @@ ui <- dashboardPage(
           box(
             title = "Chart 3: Unemployment Patterns",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("chart_3", height = 330),
+            p(
+              "This heatmap displays monthly U.S. unemployment rates across different years. 
+              Each cell represents a month, with blue indicating lower unemployment rates 
+              and red indicating higher rates. Users can adjust the time period to explore 
+              unemployment patterns and economic changes."
+            ),
+            plotOutput("chart_3", height = 350),
             p(tags$b("Overall Insight: "), 
             "Between 2015 and 2025, unemployment reached its
               highest rate of 14.8% in April 2020 during the
@@ -620,12 +722,54 @@ ui <- dashboardPage(
           )
         ),
         
-        # ANIQ DONE: Charts 4 (e.g., Dumbbell Range Plot or Horizontal Bar Chart) & 5 (e.g., Scatter / Bubble Plot or State Density)
+        # ANIQ DONE: Chart 4 (e.g., Choropleth Map, Treemap, or Beeswarm Plot)
         fluidRow(
           box(
-            title = "Chart 4: Occupational Wage Dispersion",
+            title = "Chart 4: Labor Market Dynamics",
+            status = "primary",
+            solidHeader = TRUE,
+            width = 12,
+            p(
+              "This bar chart compares the average monthly quits-to-layoffs
+              ratio across four economic periods. The vertical lines
+              represent the minimum and maximum monthly ratios observed
+              within each period, while the dashed line at 1 indicates
+              an equal number of quits and layoffs. Users can adjust
+              the time period to highlight relevant economic periods
+              while maintaining the full-period values for comparison."
+            ),
+            plotOutput("chart_4", height = 450),
+            
+            p(
+              tags$b("Overall Insight: "),
+              "The average monthly quits-to-layoffs ratio declined from
+              1.76 before the pandemic to 1.44 in 2020, reflecting
+              increased labor market instability. During the pandemic,
+              the ratio reached a monthly low of approximately 0.22,
+              indicating that layoffs substantially exceeded voluntary
+              quits. The average ratio then increased to 2.65 during
+              the recovery period (2021-2023), suggesting greater
+              willingness among workers to leave their jobs voluntarily.
+              In 2024-2025, the ratio declined to 1.88, suggesting
+              that labor market conditions were moderating toward
+              pre-pandemic levels.",
+              style = "margin-top: 8px; color: #4a5568;"
+            )
+          )
+        ),
+        # ANIQ DONE: Charts 5 (e.g., Dumbbell Range Plot or Horizontal Bar Chart) & 6 (e.g., Scatter / Bubble Plot or State Density)
+        fluidRow(
+          box(
+            title = "Chart 5: Occupational Wage Dispersion",
             status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("chart_4", height = "550px"),
+            p(
+              "This dumbbell chart compares the 10th and 90th percentile annual 
+              wages within each occupation. Longer connecting lines indicate 
+              greater wage dispersion. Occupations are ranked by their wage gaps, 
+              and users can adjust the starting rank to explore eight occupations 
+              at a time."
+            ),
+            plotOutput("chart_5", height = "550px"),
             p(tags$b("Overall Insight: "), 
               "Across the 781 occupations analyzed, Animal Scientists
               have the largest annual wage gap ($187,310), while
@@ -639,20 +783,22 @@ ui <- dashboardPage(
               style = "margin-top: 8px; color: #4a5568;")
           ),
           box(
-            title = "Chart 5: TODO (e.g., Scatter / Bubble Plot or State Density)",
-            status = "primary", solidHeader = TRUE, width = 6,
-            plotOutput("chart_5", height = 330),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 5.", style = "margin-top: 8px; color: #4a5568;")
-          )
-        ),
-        
-        # Chart 6
-        fluidRow(
-          box(
-            title = "Chart 6: TODO (e.g., Choropleth Map, Treemap, or Beeswarm Plot)",
-            status = "primary", solidHeader = TRUE, width = 12,
-            plotOutput("chart_6", height = 340),
-            p(tags$b("Insight: "), "TODO: Write your plain-English insight for Chart 6.", style = "margin-top: 8px; color: #4a5568;")
+            title = "Chart 6: Metropolitan Wage and Employment",
+            status = "primary",
+            solidHeader = TRUE, # added
+            width = 6,
+            p(
+              "This bubble chart examines the relationship between
+              occupational concentration and annual mean wages across
+              U.S. metropolitan areas. Bubble size represents total
+              employment, while the dashed line at LQ = 1 represents
+              the national concentration benchmark. Users can select
+              an occupation and hover over each bubble for detailed
+              information."
+            ),
+            plotlyOutput("chart_6", height = "550px"),
+            # for dynamic insight
+            uiOutput("chart_6_insight")
           )
         )
       ),
@@ -947,6 +1093,44 @@ server <- function(input, output, session) {
       ) +
       theme_bls()
   }, res = 96)
+  
+  # buttons Event for chart 2,3,4
+  # Economic period shortcut buttons
+  observeEvent(input$era_pre, {
+    updateSliderInput(
+      session, "year_range",
+      value = c(2015, 2019)
+    )
+  })
+  
+  observeEvent(input$era_pandemic, {
+    updateSliderInput(
+      session, "year_range",
+      value = c(2020, 2020)
+    )
+  })
+  
+  observeEvent(input$era_recovery, {
+    updateSliderInput(
+      session, "year_range",
+      value = c(2021, 2023)
+    )
+  })
+  
+  observeEvent(input$era_recent, {
+    updateSliderInput(
+      session, "year_range",
+      value = c(2024, 2025)
+    )
+  })
+  
+  observeEvent(input$era_all, {
+    updateSliderInput(
+      session, "year_range",
+      value = c(2015, 2025)
+    )
+  })
+  
   output$chart_2 <- renderPlot({
     # Select relevant time-series columns
     df <- ts_wide |>
@@ -1093,7 +1277,129 @@ server <- function(input, output, session) {
       )
   }, res = 96)
   
-  # DONE ANIQ for chart 4: Prepare occupational wage rankings for slide
+  output$chart_4 <- renderPlot({
+    
+    req(input$year_range)
+    
+    start_year <- input$year_range[1]
+    end_year <- input$year_range[2]
+    
+    df <- ts_wide |>
+      mutate(
+        year = lubridate::year(date),
+        # 4 eras
+        era = case_when(
+          year >= 2015 & year <= 2019 ~ "2015-2019",
+          year == 2020 ~ "2020",
+          year >= 2021 & year <= 2023 ~ "2021-2023",
+          year >= 2024 & year <= 2025 ~ "2024-2025"
+        )
+      ) |>
+      filter(
+        !is.na(era),
+        is.finite(quits_to_layoffs),
+        JOLTS_Layoffs_Discharges_k > 0
+      ) |>
+      group_by(era) |>
+      summarise(
+        avg_ratio = mean(quits_to_layoffs),
+        min_ratio = min(quits_to_layoffs),
+        max_ratio = max(quits_to_layoffs),
+        .groups = "drop"
+      ) |>
+      # for the era slider
+      mutate(
+        era = factor(
+          era,
+          levels = c(
+            "2015-2019", "2020",
+            "2021-2023", "2024-2025"
+          )
+        ),
+        era_start = case_when(
+          era == "2015-2019" ~ 2015,
+          era == "2020" ~ 2020,
+          era == "2021-2023" ~ 2021,
+          era == "2024-2025" ~ 2024
+        ),
+        era_end = case_when(
+          era == "2015-2019" ~ 2019,
+          era == "2020" ~ 2020,
+          era == "2021-2023" ~ 2023,
+          era == "2024-2025" ~ 2025
+        ),
+        selected = era_start <= end_year &
+          era_end >= start_year
+      )
+    # bar chart visualization
+    ggplot(df, aes(x = era, y = avg_ratio)) +
+      # geom bar will change its color based on the selected year range
+      geom_col(
+        aes(fill = selected),
+        width = 0.55
+      ) +
+      scale_fill_manual(
+        values = c(
+          "TRUE" = "#3989B2",
+          "FALSE" = "#D1D5DB"
+        ),
+        guide = "none"
+      ) +
+      geom_errorbar( # displays the minimum and maximum monthly ratios.
+        aes(ymin = min_ratio, ymax = max_ratio),
+        width = 0.15,
+        linewidth = 0.8,
+        color = "#4A5568"
+      ) +
+      geom_hline( # add the benchmark at line 1
+        yintercept = 1,
+        linetype = "dashed",
+        color = "gray50",
+        linewidth = 0.8
+      ) +
+      geom_text(
+        aes(
+          y = max_ratio + 0.12,
+          label = sprintf("%.2f", avg_ratio)
+        ),
+        fontface = "bold",
+        size = 5
+      ) +
+      scale_x_discrete(
+        labels = c(
+          "2015-2019" = "Pre-COVID\n(2015-2019)",
+          "2020" = "COVID\n(2020)",
+          "2021-2023" = "Recovery\n(2021-2023)",
+          "2024-2025" = "Recent\n(2024-2025)"
+        )
+      ) +
+      scale_y_continuous(
+        breaks = seq(0, 4, 1),
+        limits = c(0, 4)
+      ) +
+      labs(
+        title = "Quits-to-Layoffs Ratio by Economic Period",
+        subtitle = "Average monthly ratio and observed minimum-maximum range",
+        x = "Economic Period",
+        y = "Quits-to-Layoffs Ratio",
+        caption = "Source: U.S. Bureau of Labor Statistics (JOLTS)"
+      ) +
+      theme_bls() +
+      theme(
+        plot.title.position = "plot",
+        plot.title = element_text(
+          hjust = 0.5,
+          face = "bold"
+        ),
+        plot.subtitle = element_text(hjust = 0.5),
+        plot.caption = element_text(hjust = 0.5),
+        panel.grid.major.x = element_blank(),
+        panel.grid.minor = element_blank()
+      )
+    
+  }, res = 96)
+  
+  # DONE ANIQ for chart 5: Prepare occupational wage rankings for slide
   occupation_ranked <- oews_nat |>
     filter(
       o_group == "detailed",
@@ -1116,8 +1422,7 @@ server <- function(input, output, session) {
     "start_rank",
     max = nrow(occupation_ranked) - 8 + 1
   )
-  
-  output$chart_4 <- renderPlot({
+  output$chart_5 <- renderPlot({
   
     # Prepare and rank occupations by wage gap
     n <- 8
@@ -1207,9 +1512,261 @@ server <- function(input, output, session) {
         ),
       )
   }, res = 96)
+  # DONE ANIQ - for chart_6 insight
+  metro_filtered <- reactive({
+    req(input$selected_occupation)
+    
+    oews_msa |>
+      filter(
+        o_group == "detailed",
+        occ_title == input$selected_occupation
+      ) |>
+      drop_na(loc_quotient, a_mean, tot_emp)
+  })
+  
+  # DONE ANIQ - for hovering interaction
+  output$chart_6 <- renderPlotly({ # change the renderin to Plotly
+    
+    df <- metro_filtered() # using the reactive we made
+    # assigning to p
+    p <- ggplot(df, aes(
+      x = loc_quotient,
+      y = a_mean,
+      size = tot_emp
+    )) +
+      geom_point( # for hovering interaction
+        aes(
+          size = tot_emp,
+          text = paste0(
+            "<b>", area_title, "</b>",
+            "<br>Annual Mean Wage: ", dollar(a_mean),
+            "<br>Employment: ", comma(tot_emp),
+            "<br>Location Quotient: ", round(loc_quotient, 2)
+          )
+        ),
+        color = "#0072B2",
+        alpha = 0.5
+      ) +
+      geom_vline(
+        xintercept = 1,
+        linetype = "dashed",
+        color = "gray50"
+      ) +
+      scale_size_area(
+        max_size = 15,
+        labels = scales::comma
+      ) +
+      scale_x_continuous(
+        expand = expansion(mult = c(0.05, 0.12))
+      ) + # for expansion of the chart space to incorporate the bubble size
+      scale_y_continuous(
+        labels = dollar,
+        expand = expansion(mult = c(0.05, 0.12))
+      ) +
+      labs(
+        title = paste(
+          input$selected_occupation,
+          "Wages and Concentration"
+        ),
+        subtitle = "Employment and annual wages across metropolitan areas",
+        x = "Location Quotient (LQ)",
+        y = "Annual Mean Wage (USD)",
+        size = "Employment",
+        caption = "Source: U.S. Bureau of Labor Statistics (OEWS)"
+      ) +
+      theme_minimal() +
+      theme(
+        plot.title.position = "plot",
+        plot.title = element_text(
+          face = "bold",
+          hjust = 0.5
+        ),
+        plot.subtitle = element_text(hjust = 0.5),
+        legend.position = "bottom"
+      ) 
 
-  output$chart_5 <- renderPlot({ placeholder_plot("TODO: Add Chart 5 (e.g., Scatter / Bubble Plot or State Density)") }, res = 96)
-  output$chart_6 <- renderPlot({ placeholder_plot("TODO: Add Chart 6 (e.g., Choropleth Map, Treemap, or Beeswarm Plot)") }, res = 96)
+    # extra code for the format of plotly to be similar with the rest of the charts
+    ggplotly(p, tooltip = "text") |>
+      layout(
+        title = list(
+          text = paste0(
+            "<b>", input$selected_occupation,
+            " Wages and Concentration</b>",
+            "<br><span style='font-size:14px;color:#475569;'>",
+            "Employment and annual wages across metropolitan areas",
+            "</span>"
+          ),
+          font = list(
+            family = "Arial",
+            size = 20,
+            color = "black"
+          ),
+          x = 0.5,
+          xanchor = "center"
+        ),
+        
+        annotations = list(
+          list(
+            text = "Source: U.S. Bureau of Labor Statistics (OEWS)",
+            x = 0.2,
+            y = -0.3,
+            xref = "paper",
+            yref = "paper",
+            xanchor = "left",
+            showarrow = FALSE,
+            font = list(
+              family = "Arial",
+              size = 12,
+              color = "#718096"
+            )
+          )
+        ),
+        
+        margin = list(
+          t = 85,
+          b = 110
+        )
+      ) |>
+      config(displayModeBar = FALSE)
+    
+  })
+  # statistic computed for chart 6 insight
+  output$chart_6_insight <- renderUI({
+    
+    df <- metro_filtered()
+    validate(
+      need(nrow(df) > 1, "Insufficient data for analysis.")
+    )
+    
+    # Total metropolitan areas
+    total_areas <- nrow(df)
+    
+    # Correlation between LQ and wages
+    correlation <- if (
+      sd(df$loc_quotient) > 0 &&
+      sd(df$a_mean) > 0
+    ) {
+      cor(df$loc_quotient, df$a_mean)
+    } else {
+      NA_real_
+    }
+    
+    # Separate areas by national concentration benchmark
+    high_lq <- df |>
+      filter(loc_quotient >= 1)
+    
+    low_lq <- df |>
+      filter(loc_quotient < 1)
+    
+    # Average metropolitan wages
+    high_wage <- mean(high_lq$a_mean)
+    low_wage <- mean(low_lq$a_mean)
+    
+    # Percentage wage difference
+    wage_diff <- (high_wage / low_wage - 1) * 100
+    
+    # Share of metropolitan areas
+    area_share <- nrow(high_lq) / total_areas * 100
+    
+    # Share of employment
+    emp_share <- sum(high_lq$tot_emp) /
+      sum(df$tot_emp) * 100
+    
+    # Standout metropolitan areas
+    top_lq <- df |>
+      slice_max(loc_quotient, n = 1, with_ties = FALSE)
+    
+    top_wage <- df |>
+      slice_max(a_mean, n = 1, with_ties = FALSE)
+    
+    top_emp <- df |>
+      slice_max(tot_emp, n = 1, with_ties = FALSE)
+    
+    # interpret the correlation
+    relationship <- case_when(
+      is.na(correlation)       ~ "undefined",
+      abs(correlation) < 0.1  ~ "negligible",
+      abs(correlation) < 0.3  ~ "weak",
+      abs(correlation) < 0.5  ~ "moderate",
+      abs(correlation) < 0.7  ~ "strong",
+      TRUE                    ~ "very strong"
+    )
+    
+    direction <- case_when(
+      is.na(correlation) ~ "",
+      correlation > 0    ~ "positive",
+      correlation < 0    ~ "negative",
+      TRUE               ~ ""
+    )
+    
+    correlation_text <- if (is.na(correlation)) {
+      "The correlation could not be calculated."
+    } else {
+      paste0(
+        "Occupational concentration and annual mean wages show a ",
+        relationship, " ", direction,
+        " correlation (r = ",
+        round(correlation, 3), ")."
+      )
+    }
+    # for wage comparison insight
+    wage_text <- if (
+      nrow(high_lq) > 0 &&
+      nrow(low_lq) > 0 &&
+      is.finite(wage_diff)
+    ) {
+      paste0(
+        "Areas with an LQ of at least 1 have an average ",
+        "metropolitan wage of ", dollar(high_wage),
+        ", approximately ", round(abs(wage_diff), 1), "% ",
+        ifelse(wage_diff >= 0, "higher", "lower"),
+        " than areas below the national concentration benchmark."
+      )
+    } else {
+      "A wage comparison between the two concentration groups is unavailable."
+    }
+    # final insight paragraph
+    employment_text <- if (is.finite(emp_share)) {
+      paste0(
+        "Areas with an LQ of at least 1 represent ",
+        round(area_share, 1), "% of the metropolitan areas ",
+        "analyzed and account for ",
+        round(emp_share, 1), "% of the analyzed employment."
+      )
+    } else {
+      "Employment shares could not be calculated."
+    }
+    
+    p(
+      tags$strong(
+        paste0("Insight (", input$selected_occupation, "): ")
+      ),
+      
+      paste0(
+        "Across ", comma(total_areas),
+        " metropolitan areas, ",
+        
+        correlation_text, " ",
+        wage_text, " ",
+        employment_text, " ",
+        
+        top_lq$area_title,
+        " has the highest occupational concentration (LQ = ",
+        round(top_lq$loc_quotient, 2), "), while ",
+        
+        top_wage$area_title,
+        " has the highest annual mean wage (",
+        dollar(top_wage$a_mean), "). ",
+        
+        top_emp$area_title,
+        " has the largest employment count (",
+        comma(top_emp$tot_emp), "). ",
+        
+        "These relationships do not necessarily imply causation."
+      )
+    )
+    
+  })
   
   # --- done TAB 3A OUTPUT: STATISTICAL HYPOTHESIS TEST (Task 5A) ------------------
   output$hypothesis_test_table <- renderTable({
