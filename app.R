@@ -25,7 +25,7 @@
 #            (Type `q()` to exit the R Console when finished. Do NOT type
 #            `shiny::runApp()` directly into bash/Terminal.)
 #      To stop the app, click the red Stop icon in RStudio (or press Ctrl+C).
-#   4. Fill in your R code at each clearly marked `# TODO (STEP 1..7)` section.
+#   4. Fill in your R code at each clearly marked `#  (STEP 1..7)` section.
 #
 # All responsive CSS (side-by-side KPI cards, smooth right-pane scrolling,
 # mobile/narrow sidebar overlay, and auto-resizing plots) is ALREADY built in -
@@ -584,7 +584,10 @@ ui <- dashboardPage(
               tags$li("How unequal are county weekly wages within each industry, and which sectors concentrate in high-wage counties?"),
               tags$li("Do metros with higher occupational concentration (location quotient) pay a premium for the same job?"),
               tags$li("Which occupations have the widest entry-to-senior pay gap (a_pct90 minus a_pct10)?")
-            )
+            ),
+            p(tags$b("Where to find the answers: "), 
+              "Q1 & Q2 are answered in Charts 2 and 4 (Tab 2); Q3 & Q4 in Charts 1 and 6 (Tab 2); and Q5 in Chart 5 (Tab 2). Macroeconomic context is formally tested in Tab 3.", 
+              style = "color: #4a5568; font-size: 13px; margin-top: 10px;")
           )
         ),
         
@@ -847,10 +850,9 @@ ui <- dashboardPage(
           box(
             title = "Enter Values for Live Prediction (predict())",
             status = "primary", solidHeader = TRUE, width = 4,
-            # TODO: Replace these controls with the exact predictors in your lm()
+            # done?: Replace these controls with the exact predictors in your lm()
             selectInput("pred_industry", "Category / Sector", choices = filter_choices),
-            numericInput("pred_estabs", "Number of Establishments", value = 200, min = 1, max = 50000),
-            sliderInput("pred_wpe", "Workers per Establishment", min = 2, max = 250, value = 25)
+            sliderInput("pred_wpe", "Workers per Establishment", min = 2, max = 100, value = 25)
           ),
           box(
             title = "Live Prediction & Benchmark Comparison",
@@ -875,9 +877,9 @@ ui <- dashboardPage(
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_trend_plot", height = 330),
             p(tags$b("Insight: "), 
-              "Positive slope — larger workplaces tend to pay more 
-              per worker, but the spread is wide and industry composition 
-              absorbs much of the variation.", style="margin-top:8px;color:#4a5568;")
+              "The red trend line slopes downward, 
+              meaning that within this dataset, industries with larger workplace 
+              sizes tend to have slightly lower average weekly wages.", style="margin-top:8px;color:#4a5568;")
           ),
           box(
             title = "Residual Diagnostic Plot (Residuals vs. Fitted)",
@@ -1772,7 +1774,7 @@ server <- function(input, output, session) {
   output$hypothesis_test_table <- renderTable({
     d <- wage_ttest$estimate[["mean in group 2021-2025"]] - wage_ttest$estimate[["mean in group 2015-2019"]]
     tibble(
-      Test = "Welch two-sample t-test",
+      Test = "Welch t-test (time-series independence assumed)",
       Groups = paste0("2015–2019 (n=", sum(era_df$era == "2015-2019"),
                       ") vs 2021–2025 (n=", sum(era_df$era == "2021-2025"), ")"),
       `t-statistic` = round(wage_ttest$statistic, 3),
@@ -1789,7 +1791,7 @@ server <- function(input, output, session) {
   }, striped = TRUE, width = "100%")
   
   # ============================================================================
-  # TODO (STEP 7 - LAST, AFTER EDA): MODEL BUILDING (lm()), DIAGNOSTICS & PREDICT
+  # done (STEP 7 - LAST, AFTER EDA): MODEL BUILDING (lm()), DIAGNOSTICS & PREDICT
   # ============================================================================
   # Fit your linear regression model (lm()) right here OUTSIDE any reactive(),
   # so it runs once per session (after your EDA and hypothesis test) rather than
@@ -1812,8 +1814,8 @@ server <- function(input, output, session) {
   # --- END STEP 7 -------------------------------------------------------------
   
   output$kpi_r2 <- renderValueBox({
-    valueBox(round(wage_lm_glance$r.squared, 3), "R² (variance explained)",
-             color = "light-blue", width = NULL)
+    val <- paste0(round(wage_lm_glance$r.squared, 3), " / ", round(wage_lm_glance$adj.r.squared, 3))
+    valueBox(val, "R² / Adj. R²", color = "light-blue", width = NULL)
   })
   output$kpi_n <- renderValueBox({
     valueBox(comma(wage_lm_glance$nobs), "Model sample size (N)",
@@ -1826,21 +1828,29 @@ server <- function(input, output, session) {
   })
   
   output$lm_coef_table <- renderTable({
-    wage_lm_tidy |>
-      mutate(
-        `Plain-English Meaning` = case_when(
-          term == "(Intercept)" ~ "Baseline log-wage (Accommodation Food Services)",
-          term == "workers_per_estab" ~ paste0(
-            "Each +1 worker/estab → +", round((exp(estimate) - 1) * 100, 2),
-            "% weekly wage"),
-          TRUE ~ paste0("Industry shift vs baseline: ",
-                        str_remove(term, "industry_clean"))
-        )
-      ) |>
-      select(Term = term, Estimate = estimate, `Std. Error` = std.error,
-             `t-statistic` = statistic, `p-value` = p.value,
-             `Plain-English Meaning`)
+    df <- wage_lm_tidy
+    
+    # Create the plain-English column
+    df$Meaning <- ifelse(
+      df$term == "(Intercept)", "Baseline log-wage (Accommodation Food Services)",
+      ifelse(
+        df$term == "workers_per_estab", 
+        paste0("Each +1 worker/estab -> +", round((exp(df$estimate) - 1) * 100, 2), "% weekly wage"),
+        paste0("Industry shift vs baseline: ", str_remove(df$term, "industry_clean"))
+      )
+    )
+    
+    # Format the p-value
+    df$p.value <- format.pval(df$p.value, digits = 3, eps = 0.001)
+    
+    # Rename columns for the final output
+    colnames(df) <- c("Term", "Estimate", "Std. Error", "t-statistic", "p-value", "Plain-English Meaning")
+    
+    # Keep only the columns we want
+    df[, c("Term", "Estimate", "Std. Error", "t-statistic", "p-value", "Plain-English Meaning")]
+    
   }, striped = TRUE, width = "100%")
+  
   
   
   output$pred_table <- renderTable({
