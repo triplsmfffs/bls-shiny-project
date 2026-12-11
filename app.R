@@ -579,14 +579,14 @@ ui <- dashboardPage(
             p("Focus lens: Wages, Inflation & Geography. Datasets: BLS Time Series (CPI, CES, JOLTS, LAUS) + QCEW county wages + OEWS occupation percentiles across 300+ MSAs.",
               style = "color: #4a5568;"),
             tags$ol(
-              tags$li("Are private-sector wages keeping pace with CPI (all items, shelter, food, energy) between 2015 and 2025?"),
+              tags$li("Are private-sector wages keeping pace with inflation between 2015 and 2025?"),
               tags$li("How did the quits-to-layoffs ratio shift across the 2015–2019, 2020, 2021–2023, and 2024–2025 eras?"),
               tags$li("How unequal are county weekly wages within each industry, and which sectors concentrate in high-wage counties?"),
               tags$li("Do metros with higher occupational concentration (location quotient) pay a premium for the same job?"),
-              tags$li("Which occupations have the widest entry-to-senior pay gap (a_pct90 minus a_pct10)?")
+              tags$li("Which occupations have the widest annual wage gap between the 10th and 90th percentiles?")
             ),
             p(tags$b("Where to find the answers: "), 
-              "Q1 & Q2 are answered in Charts 2 and 4 (Tab 2); Q3 & Q4 in Charts 1 and 6 (Tab 2); and Q5 in Chart 5 (Tab 2). Macroeconomic context is formally tested in Tab 3.", 
+              "Q1 and Q2 are addressed in Charts 2 and 4, with Chart 3 providing additional macroeconomic context. Q3 and Q4 are addressed in Charts 1 and 6, respectively, while Q5 is addressed in Chart 5. All six charts are presented in Tab 2. Changes in real wages are further examined through formal hypothesis testing in Tab 3.", 
               style = "color: #4a5568; font-size: 13px; margin-top: 10px;")
           )
         ),
@@ -601,7 +601,7 @@ ui <- dashboardPage(
         
         fluidRow(
           box(
-            title = "Data Cleaning & Audit Summary (Task 2)",
+            title = "Data Cleaning & Audit Summary",
             status = "warning", solidHeader = TRUE, width = 6,
             p("October 2025: CPI and unemployment are NA due to the 2025 appropriations lapse
               — kept as NA to preserve monthly lag alignment. 
@@ -613,7 +613,7 @@ ui <- dashboardPage(
             tableOutput("audit_table")
           ),
           box(
-            title = "Engineered Features Summary (Task 2)",
+            title = "Engineered Features Summary",
             status = "success", solidHeader = TRUE, width = 6,
             p("Real_Wage (inflation-adjusted hourly pay), 
               quits_to_layoffs (worker bargaining power), 
@@ -651,11 +651,11 @@ ui <- dashboardPage(
               level, while the boxplot summarizes the distribution. The weighted 
               mean accounts for differences in county employment."
             ),
-            plotOutput("chart_1", height = 340),
+            plotOutput("chart_1", height = 340)
             
           ),
           box(
-            title = "Task 3 Summary Table (Typical County vs. Typical Worker)",
+            title = "Summary Table (Typical County vs. Typical Worker)",
             status = "info", solidHeader = TRUE, width = 6,
             tableOutput("task3_table"),
             # County employment = 0, there is no minimum employment restriction -
@@ -815,7 +815,7 @@ ui <- dashboardPage(
         # Task 5A: Statistical Hypothesis Test
         fluidRow(
           box(
-            title = "Task 5A: Statistical Hypothesis Test (t.test, aov, chisq.test, or cor.test)",
+            title = "Statistical Hypothesis Test (t.test, aov, chisq.test, or cor.test)",
             status = "warning", solidHeader = TRUE, width = 12,
             p(tags$b("H₀:"), " Mean real hourly wage is equal across 2015–2019 and 2021–2025 (no difference)."),
             p(tags$b("H₁:"), " Mean real hourly wage differs between the two eras."),
@@ -827,7 +827,7 @@ ui <- dashboardPage(
         fluidRow(
           box(
             width = 12, status = "primary",
-            h3("Task 5B: Linear Regression Model (lm) & Live Predictor", style = "margin-top: 0; font-weight: 600;"),
+            h3("Linear Regression Model & Live Predictor", style = "margin-top: 0; font-weight: 600;"),
             p("We model log(annual_avg_wkly_wage) as a function of workers_per_estab and industry_clean. 
               The log transform handles the right-skewed wage distribution.                      
               
@@ -848,7 +848,7 @@ ui <- dashboardPage(
         # Live Prediction Inputs + Benchmark Plot
         fluidRow(
           box(
-            title = "Enter Values for Live Prediction (predict())",
+            title = "Enter Values for Live Prediction",
             status = "primary", solidHeader = TRUE, width = 4,
             # done?: Replace these controls with the exact predictors in your lm()
             selectInput("pred_industry", "Category / Sector", choices = filter_choices),
@@ -865,7 +865,7 @@ ui <- dashboardPage(
         # Coefficient Table + Trend & Residual Diagnostics
         fluidRow(
           box(
-            title = "OLS Coefficient Table (broom::tidy)",
+            title = "OLS Coefficient Table",
             status = "info", solidHeader = TRUE, width = 12,
             tableOutput("lm_coef_table")
           )
@@ -877,20 +877,19 @@ ui <- dashboardPage(
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_trend_plot", height = 330),
             p(tags$b("Insight: "), 
-              "The red trend line slopes downward, 
-              meaning that within this dataset, industries with larger workplace 
-              sizes tend to have slightly lower average weekly wages.", style="margin-top:8px;color:#4a5568;")
+              "When controlling for industry, the trend lines slope upward. However, when pooling all industries together (as seen in the raw data), the overall trend can appear downward due to the composition of industries (Simpson's paradox).", 
+              style="margin-top:8px;color:#4a5568;")
+          )
+          
           ),
           box(
-            title = "Residual Diagnostic Plot (Residuals vs. Fitted)",
+            title = "Residual Diagnostic Plot",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_resid_plot", height = 330),
             p(tags$b("Diagnostics & Limitations: "), 
-              "Residuals fan out slightly at high fitted values 
-              (mild heteroskedasticity). Industry effects absorb much 
-              variance. Log-target back-transform gives the median 
-              prediction, not the mean.", style="margin-top:8px;color:#4a5568;")
-          )
+              "Because we modeled log wages, exponentiating the fitted values estimates a conditional geometric mean (or median under suitable error assumptions), not the arithmetic mean. The plot uses a log scale to improve readability.", 
+              style="margin-top:8px;color:#4a5568;")
+          
         )
       )
     )
@@ -904,13 +903,13 @@ server <- function(input, output, session) {
   
   # --- TAB 1 OUTPUTS (Overview & Data Audit) ---------------------------------
   output$kpi_overview_1 <- renderValueBox({
-    valueBox(comma(nrow(qcew_clean)), "QCEW County Clean Rows", color = "light-blue", width = NULL)
+    valueBox(comma(nrow(qcew_clean)), "Cleaned County-Level Records", color = "light-blue", width = NULL)
   })
   output$kpi_overview_2 <- renderValueBox({
-    valueBox(comma(nrow(ts_wide)), "Monthly TimeSeries Clean Rows", color = "teal", width = NULL)
+    valueBox(comma(nrow(ts_wide)), "Monthly Observations", color = "teal", width = NULL)
   })
   output$kpi_overview_3 <- renderValueBox({
-    valueBox(length(unique(qcew_clean$industry_clean)), "Private industries (2015–2025)",
+    valueBox(length(unique(qcew_clean$industry_clean)), "Private Industry Sectors",
              icon = icon("industry"), color = "purple", width = NULL)
   })
   
@@ -1782,11 +1781,13 @@ server <- function(input, output, session) {
       `p-value` = format.pval(wage_ttest$p.value, digits = 4),
       Decision = if (wage_ttest$p.value < 0.05) "REJECT H₀ (p < 0.05)" else "FAIL TO REJECT H₀",
       `Plain-English Conclusion` = paste0(
-        "After adjusting for inflation into Dec 2025 dollars, real hourly pay was ",
-        dollar(round(abs(d), 2)), "/hr ",
-        ifelse(d > 0, "higher", "lower"),
-        " in 2021–2025 than 2015–2019 — a gap far too large to be explained by chance (p = ",
-        format.pval(wage_ttest$p.value, digits = 3), ").")
+        "After adjusting for inflation into Dec 2025 dollars, average real hourly wages were ",
+        dollar(round(abs(d), 2)),
+        ifelse(d > 0, " higher", " lower"),
+        " in 2021–2025 than in 2015–2019. 
+        The Welch t-test provides statistically significant evidence of a difference 
+        between the two periods, assuming independent observations. 
+        However, potential autocorrelation in monthly wage data should be considered when interpreting the results.")
     )
   }, striped = TRUE, width = "100%")
   
@@ -1830,25 +1831,24 @@ server <- function(input, output, session) {
   output$lm_coef_table <- renderTable({
     df <- wage_lm_tidy
     
-    # Create the plain-English column
     df$Meaning <- ifelse(
-      df$term == "(Intercept)", "Baseline log-wage (Accommodation Food Services)",
+      df$term == "(Intercept)", "Baseline log weekly wage at zero workers per establishment",
       ifelse(
         df$term == "workers_per_estab", 
-        paste0("Each +1 worker/estab -> +", round((exp(df$estimate) - 1) * 100, 2), "% weekly wage"),
-        paste0("Industry shift vs baseline: ", str_remove(df$term, "industry_clean"))
+        paste0("Each additional worker per establishment is associated with approximately ", 
+               round((exp(df$estimate) - 1) * 100, 2), "% higher predicted wages, holding industry constant"),
+        paste0("Wage difference relative to Accommodation Food Services, holding workplace size constant")
       )
     )
     
-    # Format the p-value
     df$p.value <- format.pval(df$p.value, digits = 3, eps = 0.001)
-    
-    # Rename columns for the final output
     colnames(df) <- c("Term", "Estimate", "Std. Error", "t-statistic", "p-value", "Plain-English Meaning")
     
-    # Keep only the columns we want
-    df[, c("Term", "Estimate", "Std. Error", "t-statistic", "p-value", "Plain-English Meaning")]
+    # Format to 4 decimal places as requested by the AI
+    df$Estimate <- round(df$Estimate, 4)
+    df$`Std. Error` <- round(df$`Std. Error`, 4)
     
+    df[, c("Term", "Estimate", "Std. Error", "t-statistic", "p-value", "Plain-English Meaning")]
   }, striped = TRUE, width = "100%")
   
   
@@ -1871,26 +1871,29 @@ server <- function(input, output, session) {
                      industry_clean = input$pred_industry)
     pred <- predict(wage_lm, newdata = new_df, interval = "confidence")
     pred_wage <- exp(pred[1])
+    
     ggplot(d, aes(workers_per_estab, annual_avg_wkly_wage)) +
       geom_point(alpha = 0.15, size = 0.5) +
       geom_vline(xintercept = input$pred_wpe, color = "red", linetype = "dashed") +
       geom_hline(yintercept = pred_wage, color = "red", linetype = "dashed") +
-      scale_y_continuous(labels = dollar) +
+      geom_point(aes(x = input$pred_wpe, y = pred_wage), color = "red", size = 4, shape = 18) + # Added dot
+      scale_y_log10(labels = dollar) + # Added log scale to fix outlier stretching
       labs(title = paste("Predicted:", dollar(round(pred_wage)), "—", input$pred_industry),
-           x = "Workers per establishment", y = "Weekly wage (USD)",
+           x = "Workers per establishment", y = "Weekly wage (USD, Log Scale)",
            caption = "Source: U.S. Bureau of Labor Statistics") +
       theme_bls()
   }, res = 96)
   
   output$lm_trend_plot <- renderPlot({
-    ggplot(qcew_clean, aes(workers_per_estab, annual_avg_wkly_wage)) +
+    ggplot(qcew_clean, aes(x = workers_per_estab, y = log(annual_avg_wkly_wage), color = industry_clean)) +
       geom_point(alpha = 0.15, size = 0.5) +
-      geom_smooth(method = "lm", color = "firebrick") +
-      scale_y_continuous(labels = dollar) +
-      labs(title = "Weekly wage vs workplace size",
-           x = "Workers per establishment", y = "Weekly wage (USD)",
+      geom_smooth(method = "lm", se = FALSE) +
+      labs(title = "Log Weekly Wage vs Workplace Size (by Industry)",
+           x = "Workers per establishment", y = "Log Weekly Wage (USD)",
+           color = "Industry",
            caption = "Source: U.S. Bureau of Labor Statistics") +
-      theme_bls()
+      theme_bls() +
+      theme(legend.position = "bottom")
   }, res = 96)
   
   output$lm_resid_plot <- renderPlot({
