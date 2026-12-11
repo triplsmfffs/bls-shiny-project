@@ -815,7 +815,7 @@ ui <- dashboardPage(
         # Task 5A: Statistical Hypothesis Test
         fluidRow(
           box(
-            title = "Statistical Hypothesis Test (t.test, aov, chisq.test, or cor.test)",
+            title = "Statistical Hypothesis Test",
             status = "warning", solidHeader = TRUE, width = 12,
             p(tags$b("H₀:"), " Mean real hourly wage is equal across 2015–2019 and 2021–2025 (no difference)."),
             p(tags$b("H₁:"), " Mean real hourly wage differs between the two eras."),
@@ -873,12 +873,12 @@ ui <- dashboardPage(
         
         fluidRow(
           box(
-            title = "Linear Trend Plot (geom_smooth(method = 'lm'))",
+            title = "Linear Trend Plot",
             status = "primary", solidHeader = TRUE, width = 6,
             plotOutput("lm_trend_plot", height = 330),
             p(tags$b("Insight: "), 
               "When controlling for industry, the trend lines slope upward. However, when pooling all industries together (as seen in the raw data), the overall trend can appear downward due to the composition of industries (Simpson's paradox).", 
-              style="margin-top:8px;color:#4a5568;")
+              style="margin-top:6px;color:#4a5568;")
           )
           
           ),
