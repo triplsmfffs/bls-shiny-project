@@ -874,7 +874,7 @@ ui <- dashboardPage(
         fluidRow(
           box(
             title = "Linear Trend Plot",
-            status = "primary", solidHeader = TRUE, width = 6,
+            status = "primary", solidHeader = TRUE, width = 12,
             plotOutput("lm_trend_plot", height = 330),
             p(tags$b("Insight: "), 
               "When controlling for industry, the trend lines slope upward. However, when pooling all industries together (as seen in the raw data), the overall trend can appear downward due to the composition of industries (Simpson's paradox).", 
@@ -884,7 +884,7 @@ ui <- dashboardPage(
           ),
           box(
             title = "Residual Diagnostic Plot",
-            status = "primary", solidHeader = TRUE, width = 6,
+            status = "primary", solidHeader = TRUE, width = 12,
             plotOutput("lm_resid_plot", height = 330),
             p(tags$b("Diagnostics & Limitations: "), 
               "Because we modeled log wages, exponentiating the fitted values estimates a conditional geometric mean (or median under suitable error assumptions), not the arithmetic mean. The plot uses a log scale to improve readability.", 
